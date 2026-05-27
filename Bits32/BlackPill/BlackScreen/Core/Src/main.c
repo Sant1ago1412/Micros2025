@@ -120,22 +120,20 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc){
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim){
 	if (htim->Instance == TIM11) {
 		IS10MS = TRUE;
+		//		HAL_ADC_Start_DMA(&hadc1, (uint32_t*)&adcBuffer, 8);
 	}
 
 	if (htim->Instance == TIM10) {
 		MPU6050_Read_All(&mpuValues);
-		mpuValues.DMAREADY=1;
-	}
-	if(htim->Instance == TIM11){
-		HAL_ADC_Start_DMA(&hadc1, (uint32_t*)&adcBuffer, 8);
+//		mpuValues.DMAREADY=1;
 	}
 
 }
 
 void HAL_I2C_MemTxCpltCallback(I2C_HandleTypeDef *hi2c){
-	if(hi2c->Devaddress==SSD1306_I2C_ADDR){
-		SSD1306_DMAREADY();
-	}
+//	if(hi2c->Devaddress==SSD1306_I2C_ADDR){
+//		SSD1306_DMAREADY();
+//	}
 }
 
 void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c){
@@ -149,7 +147,7 @@ void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c){
 	    mpuValues.MAF.rawData[5] = (int16_t) (mpuValues.Rec_Data[12]<< 8 | mpuValues.Rec_Data[13]);
 
 		mpuValues.MAF.isOn=1;
-		SSD1306_DMAREADY();
+//		SSD1306_DMAREADY();
 	}
 }
 
@@ -185,13 +183,14 @@ void task10ms(){
 
 	if(ticker%10==0){
 		HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
+		HAL_GPIO_TogglePin(LED2_GPIO_Port,LED2_Pin);
 		UP_sendInfo(MPUDATA,(uint8_t*)mpuValues.MAF.filtredData, 13);
-		SSD1306_Task();
-		SSD1306_RefreshReady();
+//		SSD1306_Task();
+//		SSD1306_RefreshReady();
 	}
 	if(ticker==255){
 		if(!SISINIT){
-			SSD1306_Clear();
+//			SSD1306_Clear();
 		}
 		SISINIT=TRUE;
 		ticker=0;
@@ -300,19 +299,19 @@ int main(void)
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
 
-  Display_Set_I2C_Master_Transmit(&I2C_DMA_Transmit, &I2C_1_Abstract_Master_Transmit_Blocking);
-  MPU6050_I2C_Blocking(&I2C_RBlocking,&I2C_1_Abstract_Mem_Write_Blocking);
-  MPU6050_NonBlocking_DMA(&I2C_DMA_Transmit,&I2C_DMA_Recive);
-  SSD1306_Init();
-  MPU6050_Init(&mpuValues);
+//  Display_Set_I2C_Master_Transmit(&I2C_DMA_Transmit, &I2C_1_Abstract_Master_Transmit_Blocking);
+//  MPU6050_I2C_Blocking(&I2C_RBlocking,&I2C_1_Abstract_Mem_Write_Blocking);
+//  MPU6050_NonBlocking_DMA(&I2C_DMA_Transmit,&I2C_DMA_Recive);
+//  SSD1306_Init();
+//  MPU6050_Init(&mpuValues);
   CDC_AttachRxData(&UP_datafromUSB);
   myFlags.allFlags=0;
   UP_initprotocol(&datosComSerie,(uint8_t)RINGBUFFER);
-  en_InitENG(&motorL, (uint16_t)htim3.Instance->ARR);
-  en_InitENG(&motorR, (uint16_t)htim3.Instance->ARR);
+//  en_InitENG(&motorL, (uint16_t)htim3.Instance->ARR);
+//  en_InitENG(&motorR, (uint16_t)htim3.Instance->ARR);
 
-  SSD1306_DrawBitmap(0, 0, LogoMicros, 128, 64, WHITE);
-  MPU6050_Calibrate(&mpuValues);
+//  SSD1306_DrawBitmap(0, 0, LogoMicros, 128, 64, WHITE);
+//  MPU6050_Calibrate(&mpuValues);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -326,10 +325,10 @@ int main(void)
 		 task10ms();
 		 IS10MS=FALSE;
 	  }
-	MPU6050_MAF(&mpuValues);
+//	MPU6050_MAF(&mpuValues);
 	UP_comunicationsTask(&datosComSerie);
 
-	SSD1306_UpdateScreen();
+//	SSD1306_UpdateScreen();
 
 //
 //			HAL_Delay(2000);
@@ -719,10 +718,10 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, Out2_2_Pin|Out2_1_Pin|Out1_2_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, LED2_Pin|Out1_1_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(Out1_1_GPIO_Port, Out1_1_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, Out2_2_Pin|Out2_1_Pin|Out1_2_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : LED_Pin */
   GPIO_InitStruct.Pin = LED_Pin;
@@ -731,19 +730,19 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(LED_GPIO_Port, &GPIO_InitStruct);
 
+  /*Configure GPIO pins : LED2_Pin Out1_1_Pin */
+  GPIO_InitStruct.Pin = LED2_Pin|Out1_1_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
   /*Configure GPIO pins : Out2_2_Pin Out2_1_Pin Out1_2_Pin */
   GPIO_InitStruct.Pin = Out2_2_Pin|Out2_1_Pin|Out1_2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : Out1_1_Pin */
-  GPIO_InitStruct.Pin = Out1_1_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(Out1_1_GPIO_Port, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
@@ -817,8 +816,7 @@ void Error_Handler(void)
   }
   /* USER CODE END Error_Handler_Debug */
 }
-
-#ifdef  USE_FULL_ASSERT
+#ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
   *         where the assert_param error has occurred.
