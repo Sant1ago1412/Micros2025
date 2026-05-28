@@ -45,6 +45,7 @@
 #define RINGBUFFER 	256
 #define SISINIT  	myFlags.individualFlags.bit0
 #define IS10MS 	 	myFlags.individualFlags.bit1
+#define Debugger 	 	myFlags.individualFlags.bit2
 
 /* USER CODE END PD */
 
@@ -112,28 +113,25 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc){
 
 		casts1.u16[0]=adcBuffer[u];
 		sprintf(&palabra[0],"Channel %d:%i\n",u,adcBuffer[u]);
-//		memcpy(datosComSerie.bufferTx,palabra,sizeof(palabra));
-//		datosComSerie.indexWriteTx  += sizeof(palabra);
+
 	}
 }
 
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim){
 	if (htim->Instance == TIM11) {
 		IS10MS = TRUE;
-		//		HAL_ADC_Start_DMA(&hadc1, (uint32_t*)&adcBuffer, 8);
 	}
 
 	if (htim->Instance == TIM10) {
-		MPU6050_Read_All(&mpuValues);
-//		mpuValues.DMAREADY=1;
+
+		Debugger=1;
+
 	}
 
 }
 
 void HAL_I2C_MemTxCpltCallback(I2C_HandleTypeDef *hi2c){
-//	if(hi2c->Devaddress==SSD1306_I2C_ADDR){
-//		SSD1306_DMAREADY();
-//	}
+
 }
 
 void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c){
@@ -145,35 +143,10 @@ void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c){
 	    mpuValues.MAF.rawData[3] = (int16_t) (mpuValues.Rec_Data[8] << 8 | mpuValues.Rec_Data[9]);
 	    mpuValues.MAF.rawData[4] = (int16_t) (mpuValues.Rec_Data[10]<< 8 | mpuValues.Rec_Data[11]);
 	    mpuValues.MAF.rawData[5] = (int16_t) (mpuValues.Rec_Data[12]<< 8 | mpuValues.Rec_Data[13]);
+	    HAL_GPIO_TogglePin(LED2_GPIO_Port, LED2_Pin);
 
-		mpuValues.MAF.isOn=1;
-//		SSD1306_DMAREADY();
-	}
-}
-
-void SSD1306_Task(){
-
-	if(SISINIT){
-		SSD1306_DrawBitmap(0, 0, MainScreen, 128, 64,WHITE);
-
-//		sprintf(display, "X%c%.*f",(mpuValues.Accel.X_filtered >= 0.0f) ? '+' : '-',(fabsf(mpuValues.Accel.X_filtered) < 9.9f) ? 2 : 1,fabsf(mpuValues.Accel.X_filtered));
-//		SSD1306_GotoXY(43, 20);
-//		SSD1306_Puts(display, &Font_7x10, BLACK);
-//		sprintf(display, "Y%c%.*f",(mpuValues.Accel.Y_filtered >= 0.0f) ? '+' : '-',(fabsf(mpuValues.Accel.Y_filtered) < 9.9f) ? 2 : 1,fabsf(mpuValues.Accel.Y_filtered));
-//		SSD1306_GotoXY(43, 35);
-//		SSD1306_Puts(display, &Font_7x10, BLACK);
-//		sprintf(display, "Z%c%.*f",(mpuValues.Accel.Z_filtered >= 0.0f) ? '+' : '-',(fabsf(mpuValues.Accel.Z_filtered) < 9.9f) ? 2 : 1,fabsf(mpuValues.Accel.Z_filtered));
-//		SSD1306_GotoXY(43, 50);
-//		SSD1306_Puts(display, &Font_7x10, BLACK);
-		sprintf(display, "X:%c%d ", (mpuValues.Gyro.X_filtered >= 0) ? '+' : '-', abs(mpuValues.Gyro.X_filtered));
-		SSD1306_GotoXY(90, 20);
-		SSD1306_Puts(display, &Font_7x10, BLACK);
-		sprintf(display, "Y:%c%d ", (mpuValues.Gyro.Y_filtered >= 0) ? '+' : '-', abs(mpuValues.Gyro.Y_filtered));
-		SSD1306_GotoXY(90, 35);
-		SSD1306_Puts(display, &Font_7x10, BLACK);
-		sprintf(display, "Z:%c%d ", (mpuValues.Gyro.Z_filtered) ? '+' : '-', abs(mpuValues.Gyro.Z_filtered));
-		SSD1306_GotoXY(90, 50);
-		SSD1306_Puts(display, &Font_7x10, BLACK);
+	    mpuValues.MAF.isOn = 1;   // Habilita el cálculo del filtro de media móvil
+	    mpuValues.DMAREADY = 1;   // Permite disparar la siguiente lectura DMA en task10ms
 	}
 }
 
@@ -183,10 +156,21 @@ void task10ms(){
 
 	if(ticker%10==0){
 		HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
-		HAL_GPIO_TogglePin(LED2_GPIO_Port,LED2_Pin);
-		UP_sendInfo(MPUDATA,(uint8_t*)mpuValues.MAF.filtredData, 13);
-//		SSD1306_Task();
-//		SSD1306_RefreshReady();
+
+	}
+	if(ticker%20==0){
+		if (mpu_debug_error != 0) {
+			uint8_t err_payload[2];
+			err_payload[0] = mpu_debug_error;
+			err_payload[1] = mpu_read_id;
+			UP_sendInfo(MPUERROR, err_payload, 3);
+		} else {
+			if(Debugger){
+				MPU6050_Read_All(&mpuValues);
+				Debugger=0;
+			}
+			UP_sendInfo(MPUDATA,(uint8_t*)mpuValues.MAF.filtredData, 13);
+		}
 	}
 	if(ticker==255){
 		if(!SISINIT){
@@ -198,61 +182,6 @@ void task10ms(){
 	ticker++;
 }
 
-void Engines_task(){
-
-	en_HandlerENG(&motorR, 50000, 0);
-	en_HandlerENG(&motorL, -50000, 0);
-
-	switch(motorL.estado){
-		case BRAKE:
-			HAL_GPIO_WritePin(Out1_1_GPIO_Port, Out1_1_Pin, 1);
-			HAL_GPIO_WritePin(Out1_2_GPIO_Port, Out1_2_Pin, 1);
-			break;
-
-		case FRONT:
-			HAL_GPIO_WritePin(Out1_1_GPIO_Port, Out1_1_Pin, 1);
-			HAL_GPIO_WritePin(Out1_2_GPIO_Port, Out1_2_Pin, 0);
-			break;
-
-		case BACK:
-			HAL_GPIO_WritePin(Out1_1_GPIO_Port, Out1_1_Pin, 0);
-			HAL_GPIO_WritePin(Out1_2_GPIO_Port, Out1_2_Pin, 1);
-			break;
-
-		case FREE:
-			HAL_GPIO_WritePin(Out1_1_GPIO_Port, Out1_1_Pin, 0);
-			HAL_GPIO_WritePin(Out1_2_GPIO_Port, Out1_2_Pin, 0);
-			break;
-		default:
-			break;
-	}
-	switch(motorR.estado){
-		case BRAKE:
-			HAL_GPIO_WritePin(Out2_1_GPIO_Port, Out2_1_Pin, 1);
-			HAL_GPIO_WritePin(Out2_2_GPIO_Port, Out2_2_Pin, 1);
-			break;
-
-		case FRONT:
-			HAL_GPIO_WritePin(Out2_1_GPIO_Port, Out2_1_Pin, 1);
-			HAL_GPIO_WritePin(Out2_2_GPIO_Port, Out2_2_Pin, 0);
-			break;
-
-		case BACK:
-			HAL_GPIO_WritePin(Out2_1_GPIO_Port, Out2_1_Pin, 0);
-			HAL_GPIO_WritePin(Out2_2_GPIO_Port, Out2_2_Pin, 1);
-			break;
-
-		case FREE:
-			HAL_GPIO_WritePin(Out2_1_GPIO_Port, Out2_1_Pin, 0);
-			HAL_GPIO_WritePin(Out2_2_GPIO_Port, Out2_2_Pin, 0);
-			break;
-		default:
-			break;
-		}
-
-		__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, motorL.speed);
-		__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, motorR.speed);
-}
 /* USER CODE END 0 */
 
 /**
@@ -299,19 +228,17 @@ int main(void)
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
 
-//  Display_Set_I2C_Master_Transmit(&I2C_DMA_Transmit, &I2C_1_Abstract_Master_Transmit_Blocking);
-//  MPU6050_I2C_Blocking(&I2C_RBlocking,&I2C_1_Abstract_Mem_Write_Blocking);
-//  MPU6050_NonBlocking_DMA(&I2C_DMA_Transmit,&I2C_DMA_Recive);
-//  SSD1306_Init();
-//  MPU6050_Init(&mpuValues);
+  MPU6050_I2C_Blocking(&I2C_RBlocking,&I2C_1_Abstract_Mem_Write_Blocking);
+  MPU6050_NonBlocking_DMA(&I2C_DMA_Transmit,&I2C_DMA_Recive);
+
+  MPU6050_Init(&mpuValues);
   CDC_AttachRxData(&UP_datafromUSB);
   myFlags.allFlags=0;
   UP_initprotocol(&datosComSerie,(uint8_t)RINGBUFFER);
-//  en_InitENG(&motorL, (uint16_t)htim3.Instance->ARR);
-//  en_InitENG(&motorR, (uint16_t)htim3.Instance->ARR);
 
-//  SSD1306_DrawBitmap(0, 0, LogoMicros, 128, 64, WHITE);
-//  MPU6050_Calibrate(&mpuValues);
+  MPU6050_Calibrate(&mpuValues);
+
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -325,60 +252,9 @@ int main(void)
 		 task10ms();
 		 IS10MS=FALSE;
 	  }
-//	MPU6050_MAF(&mpuValues);
-	UP_comunicationsTask(&datosComSerie);
+	  MPU6050_MAF(&mpuValues); // Procesa y filtra los datos de aceleración y giroscopio
+	  UP_comunicationsTask(&datosComSerie);
 
-//	SSD1306_UpdateScreen();
-
-//
-//			HAL_Delay(2000);
-//
-//			SSD1306_Clear();
-//			SSD1306_GotoXY(10,3);
-//			SSD1306_Puts("Font 1", &Font_7x10, WHITE);
-//			SSD1306_GotoXY(10,15);
-//			SSD1306_Puts("Font 2", &Font_11x18, WHITE);
-//			SSD1306_GotoXY(10,35);
-//			SSD1306_Puts("Font 3", &Font_16x26, WHITE);
-//			SSD1306_UpdateScreen();
-//			HAL_Delay(2000);
-//
-//			SSD1306_Clear();
-//			SSD1306_DrawRectangle(2, 2, 123, 60, WHITE);
-//			SSD1306_GotoXY(10,10);
-//			SSD1306_Puts("CONTADOR", &Font_7x10, WHITE);
-//			SSD1306_DrawCircle(95, 35, 16, WHITE);
-//			SSD1306_UpdateScreen();
-//
-//			uint8_t contador = 0;
-//			while(contador <= 10)
-//			{
-//				SSD1306_GotoXY(30,30);
-//				sprintf(buf_oled, "%u ", contador);
-//				SSD1306_Puts(buf_oled, &Font_11x18, WHITE);
-//				SSD1306_UpdateScreen();
-//				contador++;
-//				HAL_Delay(400);
-//			}
-//			SSD1306_DrawFilledCircle(95, 35, 16, WHITE);
-//			SSD1306_UpdateScreen();
-//			HAL_Delay(1000);
-
-//			SSD1306_Clear();
-
-//			SSD1306_UpdateScreen();
-//			HAL_Delay(2000);
-
-//			SSD1306_ScrollRight(0, 0x0F);
-//			SSD1306_RefreshReady();
-//			HAL_Delay(4000);
-//			SSD1306_ScrollLeft(0, 0x0F);
-//			HAL_Delay(4000);
-//			SSD1306_Stopscroll();
-//			HAL_Delay(1000);
-//
-//			SSD1306_Clear();
-//			HAL_Delay(500);
   }
   /* USER CODE END 3 */
 }
@@ -781,7 +657,9 @@ uint8_t I2C_1_Abstract_Master_Transmit_Blocking(uint16_t Dev_Address, uint8_t *p
 }
 
 uint8_t I2C_1_Abstract_Mem_Write_Blocking(uint16_t Dev_Address, uint8_t Mem_Adress, uint8_t Mem_AddSize, uint8_t *p_Data, uint16_t _Size, uint32_t _Timeout){
+
 	return (uint8_t)HAL_I2C_Mem_Write(&hi2c1, Dev_Address, Mem_Adress, Mem_AddSize, p_Data, _Size, _Timeout);
+
 }
 
 uint8_t I2C_DMA_Recive(uint16_t Dev_Address,uint16_t reg,uint8_t *p_Data, uint16_t _Size){
@@ -791,8 +669,7 @@ uint8_t I2C_DMA_Recive(uint16_t Dev_Address,uint16_t reg,uint8_t *p_Data, uint16
 
 uint8_t I2C_RBlocking(uint16_t DevAddress, uint16_t MemAddress, uint16_t MemAddSize, uint8_t *pData, uint16_t Size){
 
-	HAL_I2C_Mem_Read(&hi2c1, DevAddress, MemAddress, MemAddSize, pData, Size,1000);
-	return 1;
+	return (uint8_t)HAL_I2C_Mem_Read(&hi2c1, DevAddress, MemAddress, MemAddSize, pData, Size, 200);
 
 }
 //void I2C_1_Abstract_Mem_Read_Blocking(uint16_t Dev_Address, uint8_t Mem_Adress, uint8_t Mem_AddSize, uint8_t *p_Data, uint16_t _Size, uint32_t _Timeout){

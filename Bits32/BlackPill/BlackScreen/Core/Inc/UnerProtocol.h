@@ -34,6 +34,7 @@ typedef enum Comands{
 	MPUDATA = 0xF4,
 	ADCVALUES = 0xF5,
     STARTCONFIG=0xEE,
+    MPUERROR = 0xF6,
 } _eEstadoMEFcmd;
 
 typedef enum ProtocolState{

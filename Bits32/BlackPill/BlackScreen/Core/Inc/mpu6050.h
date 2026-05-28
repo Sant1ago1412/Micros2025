@@ -22,8 +22,8 @@
 // Setup MPU6050
 #define MPU6050_ADDR 0xD0
 
-#define NUM_SAMPLES                 4096    ///< Muestras para calibración
-#define NUM_SAMPLES_BITS            12      ///< Bits de desplazamiento equivalente a 4096
+#define NUM_SAMPLES                 256    ///< Muestras para calibración
+#define NUM_SAMPLES_BITS            8      ///< Bits de desplazamiento equivalente a 256
 
 // MPU6050 structures
 typedef struct {
@@ -60,7 +60,9 @@ typedef struct{
 
 } MPU6050_t;
 
-uint8_t MPU6050_Init();
+uint8_t MPU6050_Init(MPU6050_t *MpuData);
+extern uint8_t mpu_debug_error;
+extern uint8_t mpu_read_id;
 
 void MPU6050_NonBlocking_DMA(
 		uint8_t (*Master_Transmit)(uint16_t DevAddress,uint16_t reg,uint8_t *pData, uint16_t Size),

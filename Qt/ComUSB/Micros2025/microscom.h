@@ -56,8 +56,6 @@ private slots:
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
-    void on_pushButton_clicked();
-
     void on_Connect_pressed();
 
     void on_SendButton_pressed();
@@ -80,6 +78,7 @@ private:
         FIRMWARE=0xF1,
         MPUDATA=0xF4,
         ACKNOWLEDGE=0x0D,
+        MPUERROR=0xF6,
         UNKNOWNCOMANND=0xFF
     }_eIDCommand;
 };

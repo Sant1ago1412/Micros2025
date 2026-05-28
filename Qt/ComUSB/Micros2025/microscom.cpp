@@ -179,6 +179,40 @@ void MicrosCom::DecodeCmd(uint8_t *rxBuf){
         w.u8[1]=rxBuf[12];
         ui->Gz->display(w.i16[0]/(float)131);
         break;
+    case MPUERROR: {
+        uint8_t errorCode = rxBuf[1];
+        uint8_t readId = rxBuf[2];
+        QString errorMsg = QString("MPU6050 ERROR [0x%1]: ").arg((int)errorCode, 2, 16, QChar('0')).toUpper();
+
+        switch (errorCode) {
+        case 0x01:
+            errorMsg += QString("I2C read failed at WHO_AM_I check. Read ID: 0x%1 (Check wiring, pull-ups, SCL/SDA swapped or MPU power)").arg((int)readId, 2, 16, QChar('0')).toUpper();
+            break;
+        case 0x02:
+            errorMsg += QString("Incorrect WHO_AM_I Device ID: 0x%1. Expected 0x68 (Check if your MPU is a clone or MPU9250/6500)").arg((int)readId, 2, 16, QChar('0')).toUpper();
+            break;
+        case 0x03:
+            errorMsg += "Failed to wake up sensor (PWR_MGMT_1 write error)";
+            break;
+        case 0x04:
+            errorMsg += "Failed to set data rate (SMPLRT_DIV write error)";
+            break;
+        case 0x05:
+            errorMsg += "Failed to configure accelerometer (ACCEL_CONFIG write error)";
+            break;
+        case 0x06:
+            errorMsg += "Failed to configure gyroscope (GYRO_CONFIG write error)";
+            break;
+        case 0x07:
+            errorMsg += "Failed to configure lowpass filter (LOWPASS_CONFIG write error)";
+            break;
+        default:
+            errorMsg += "Unknown initialization error";
+            break;
+        }
+        ui->plainTextEdit->appendPlainText(errorMsg);
+        break;
+    }
     default:
 
         break;
